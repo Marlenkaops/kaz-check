@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kaz-Check – hodnocení rizika zubního kazu</title>
+<style>
+  :root {
+    --red: #e53935; --red-bg: #fdecea;
+    --orange: #fb8c00; --orange-bg: #fff3e0;
+    --green: #43a047; --green-bg: #e8f5e9;
+    --blue: #1e88e5; --text: #263238; --muted: #607d8b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: linear-gradient(160deg, #e3f2fd 0%, #f5fbff 60%, #fff 100%);
+    color: var(--text); min-height: 100vh;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+  header { text-align: center; margin-bottom: 20px; }
+  header h1 { margin: 8px 0 4px; font-size: 2rem; }
+  header p { margin: 0; color: var(--muted); }
+  .tooth { font-size: 3rem; }
+  .card {
+    background: #fff; border-radius: 18px; padding: 24px;
+    box-shadow: 0 8px 28px rgba(30, 136, 229, .12); margin-bottom: 16px;
+  }
+  .ages { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-top: 16px; }
+  .age-btn {
+    border: 2px solid #bbdefb; background: #f7fbff; border-radius: 16px; padding: 20px 14px;
+    cursor: pointer; text-align: center; font: inherit; transition: .15s;
+  }
+  .age-btn:hover { border-color: var(--blue); transform: translateY(-2px); }
+  .age-btn .ico { font-size: 2.4rem; }
+  .age-btn b { display: block; font-size: 1.15rem; margin: 6px 0 2px; }
+  .age-btn span { color: var(--muted); font-size: .9rem; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; margin-top: 18px; font-size: .9rem; }
+  .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+  .dot.r { background: var(--red); } .dot.o { background: var(--orange); } .dot.g { background: var(--green); }
+  .progress { height: 10px; background: #e3f2fd; border-radius: 99px; overflow: hidden; margin: 6px 0 18px; }
+  .progress > div { height: 100%; background: var(--blue); width: 0; transition: width .25s; }
+  .meta { display: flex; justify-content: space-between; color: var(--muted); font-size: .9rem; }
+  .q-title { font-size: 1.3rem; margin: 0 0 6px; }
+  .q-hint { color: var(--muted); margin: 0 0 18px; font-size: .95rem; }
+  .opts { display: grid; gap: 10px; }
+  .opt {
+    text-align: left; font: inherit; padding: 14px 16px; border-radius: 12px; cursor: pointer;
+    border: 2px solid #e0e0e0; background: #fafafa; transition: .12s;
+  }
+  .opt:hover { border-color: var(--blue); background: #f1f8ff; }
+  .opt.sel { border-color: var(--blue); background: #e3f2fd; font-weight: 600; }
+  .nav { display: flex; justify-content: space-between; margin-top: 20px; gap: 10px; }
+  .btn {
+    font: inherit; padding: 11px 20px; border-radius: 10px; border: none; cursor: pointer;
+    background: var(--blue); color: #fff; font-weight: 600;
+  }
+  .btn.ghost { background: #eceff1; color: var(--text); }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .result-head { text-align: center; padding: 28px 20px; border-radius: 18px; color: #fff; margin-bottom: 16px; }
+  .result-head h2 { margin: 6px 0; font-size: 1.8rem; }
+  .result-head.r { background: linear-gradient(135deg, #e53935, #c62828); }
+  .result-head.o { background: linear-gradient(135deg, #fb8c00, #ef6c00); }
+  .result-head.g { background: linear-gradient(135deg, #43a047, #2e7d32); }
+  .counts { display: flex; gap: 10px; justify-content: center; margin-top: 14px; flex-wrap: wrap; }
+  .count { background: rgba(255,255,255,.22); padding: 6px 14px; border-radius: 99px; font-weight: 600; }
+  .group h3 { margin: 0 0 10px; display: flex; align-items: center; }
+  .factor { border-left: 6px solid; border-radius: 10px; padding: 10px 14px; margin-bottom: 8px; }
+  .factor.r { border-color: var(--red); background: var(--red-bg); }
+  .factor.o { border-color: var(--orange); background: var(--orange-bg); }
+  .factor.g { border-color: var(--green); background: var(--green-bg); }
+  .factor b { display: block; }
+  .factor .ans { font-size: .9rem; color: var(--muted); }
+  .factor .tip { font-size: .92rem; margin-top: 4px; }
+  .disclaimer { font-size: .85rem; color: var(--muted); background: #fffde7; border: 1px solid #fff59d; border-radius: 12px; padding: 12px 14px; }
+  .hidden { display: none; }
+
+  /* ---------- Dětský interaktivní režim (0–6 let) ---------- */
+  .kid-only { display: none; }
+  body.kids .kid-only { display: block; }
+  body.kids { background: linear-gradient(160deg, #fff1f8 0%, #e8f7ff 50%, #f3ffe9 100%); }
+  body.kids .card { border-radius: 28px; border: 3px dashed #ffd1e8; }
+  body.kids .q-title { font-size: 1.45rem; text-align: center; }
+  body.kids .q-hint { text-align: center; }
+  .stage { display: flex; align-items: center; justify-content: center; gap: 18px; margin-bottom: 8px; position: relative; }
+  .mascot { width: 110px; height: 120px; transition: transform .2s; }
+  .mascot svg { width: 100%; height: 100%; overflow: visible; }
+  .q-emoji { font-size: 4rem; animation: float 2.4s ease-in-out infinite; }
+  .bubble {
+    position: absolute; top: -6px; left: 50%; transform: translateX(-50%) scale(0);
+    background: #fff; border: 3px solid #90caf9; border-radius: 18px; padding: 6px 14px;
+    font-weight: 700; white-space: nowrap; transition: transform .25s cubic-bezier(.3,1.6,.6,1); z-index: 5;
+  }
+  .bubble.show { transform: translateX(-50%) scale(1); }
+  .bubble.g { border-color: var(--green); color: #2e7d32; }
+  .bubble.o { border-color: var(--orange); color: #e65100; }
+  .bubble.r { border-color: var(--red); color: #c62828; }
+  .stars { text-align: center; font-weight: 700; font-size: 1.1rem; margin-bottom: 6px; }
+  .stars.pop { animation: pop .4s; }
+  body.kids .progress { height: 18px; position: relative; overflow: visible; background: #ffe4f1; }
+  body.kids .progress > div { background: linear-gradient(90deg, #ff8ac6, #7cc8ff, #8be28b); border-radius: 99px; }
+  .runner { position: absolute; top: -12px; font-size: 1.6rem; transition: left .3s; transform: translateX(-50%); }
+  body.kids .opts { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 14px; }
+  body.kids .opt {
+    text-align: center; border-radius: 22px; padding: 18px 10px; font-weight: 600;
+    border: 3px solid #e1f0ff; background: #fff; box-shadow: 0 4px 0 #d6e9fb;
+  }
+  body.kids .opt:hover { transform: translateY(-3px) scale(1.03); border-color: #7cc8ff; }
+  body.kids .opt:active { transform: translateY(2px); box-shadow: none; }
+  body.kids .opt .ic { display: block; font-size: 2.6rem; margin-bottom: 6px; }
+  body.kids .opt.sel.g { border-color: var(--green); background: var(--green-bg); }
+  body.kids .opt.sel.o { border-color: var(--orange); background: var(--orange-bg); }
+  body.kids .opt.sel.r { border-color: var(--red); background: var(--red-bg); }
+  .mute { position: fixed; top: 12px; right: 12px; border: none; background: #fff; border-radius: 50%;
+    width: 44px; height: 44px; font-size: 1.3rem; cursor: pointer; box-shadow: 0 3px 10px rgba(0,0,0,.12); z-index: 20; }
+  .bounce { animation: bounce .6s; } .shake { animation: shake .5s; } .wobble { animation: wobble .6s; }
+  @keyframes float { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-10px) } }
+  @keyframes bounce { 0%,100% { transform: translateY(0) } 30% { transform: translateY(-26px) scale(1.08) } 60% { transform: translateY(0) scale(.95) } }
+  @keyframes shake { 0%,100% { transform: translateX(0) } 20%,60% { transform: translateX(-10px) rotate(-6deg) } 40%,80% { transform: translateX(10px) rotate(6deg) } }
+  @keyframes wobble { 0%,100% { transform: rotate(0) } 25% { transform: rotate(-8deg) } 75% { transform: rotate(8deg) } }
+  @keyframes pop { 50% { transform: scale(1.35) } }
+  .confetti { position: fixed; top: -30px; font-size: 1.6rem; pointer-events: none; z-index: 30; animation: fall linear forwards; }
+  @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
+  .kid-result { text-align: center; }
+  .kid-result .mascot { width: 160px; height: 175px; margin: 0 auto; }
+  body.kids .opt:hover .ic { animation: wobble .5s; }
+  .mascot { cursor: pointer; }
+  .title-row { display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .speak { border: none; background: #e3f2fd; border-radius: 50%; width: 42px; height: 42px; font-size: 1.2rem; cursor: pointer; flex-shrink: 0; }
+  .speak:hover { background: #bbdefb; }
+
+  /* Mini-hra: bacily */
+  .overlay { position: fixed; inset: 0; background: rgba(38, 50, 56, .55); display: flex; align-items: center; justify-content: center; z-index: 40; padding: 16px; }
+  .overlay.hidden { display: none; }
+  .game { background: #fff; border-radius: 28px; padding: 22px; max-width: 460px; width: 100%; text-align: center; border: 4px dashed #ffd1e8; }
+  .game h2 { margin: 0 0 4px; }
+  .arena { position: relative; width: 260px; height: 280px; margin: 10px auto; }
+  .arena .mascot { width: 100%; height: 100%; cursor: default; }
+  .germ { position: absolute; font-size: 2.6rem; cursor: pointer; user-select: none; transition: left .8s ease-in-out, top .8s ease-in-out; animation: wobble .7s infinite; }
+  .germ.popped { animation: none; transform: scale(1.6); opacity: 0; transition: transform .3s, opacity .3s; pointer-events: none; }
+
+  /* Mini-hra: čištění */
+  .brush-area { position: relative; width: 240px; height: 260px; margin: 10px auto; touch-action: none; cursor: none; }
+  .brush-area .mascot { width: 100%; height: 100%; position: absolute; inset: 0; cursor: none; }
+  .brush-area canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .brush-cursor { position: absolute; font-size: 2.4rem; pointer-events: none; transform: translate(-30%, -70%) rotate(-30deg); display: none; }
+  .meter { height: 14px; background: #e3f2fd; border-radius: 99px; overflow: hidden; max-width: 260px; margin: 6px auto; }
+  .meter > div { height: 100%; width: 0; background: linear-gradient(90deg, #7cc8ff, #8be28b); transition: width .2s; }
+
+  /* Střední interaktivita pro 7–17 a 18+ */
+  .mid-only { display: none; }
+  body.mid .mid-only { display: block; }
+  .gauge-wrap { margin: -6px 0 14px; }
+  .gauge { position: relative; display: flex; height: 8px; border-radius: 99px; overflow: visible; }
+  .gauge span { flex: 1; } .gauge span.g { background: var(--green); border-radius: 99px 0 0 99px; }
+  .gauge span.o { background: var(--orange); } .gauge span.r { background: var(--red); border-radius: 0 99px 99px 0; }
+  .gauge i { position: absolute; top: -5px; width: 18px; height: 18px; border-radius: 50%; background: #fff;
+    border: 3px solid var(--text); transform: translateX(-50%); transition: left .5s cubic-bezier(.3,1.4,.6,1); left: 8%; }
+  .gauge-label { font-size: .85rem; color: var(--muted); margin-top: 8px; text-align: right; }
+  .mid-emoji { font-size: 2.4rem; margin-bottom: 4px; }
+  body.mid .opt { display: flex; align-items: center; gap: 10px; }
+  body.mid .opt::before { content: ""; width: 14px; height: 14px; border-radius: 50%; border: 2px solid #b0bec5; flex-shrink: 0; transition: .15s; }
+  body.mid .opt.sel.g { border-color: var(--green); background: var(--green-bg); } body.mid .opt.sel.g::before { background: var(--green); border-color: var(--green); }
+  body.mid .opt.sel.o { border-color: var(--orange); background: var(--orange-bg); } body.mid .opt.sel.o::before { background: var(--orange); border-color: var(--orange); }
+  body.mid .opt.sel.r { border-color: var(--red); background: var(--red-bg); } body.mid .opt.sel.r::before { background: var(--red); border-color: var(--red); }
+  .feedback { margin-top: 14px; border-left: 6px solid; border-radius: 10px; padding: 10px 14px; font-size: .95rem; animation: fadeUp .3s; }
+  .feedback.g { border-color: var(--green); background: var(--green-bg); }
+  .feedback.o { border-color: var(--orange); background: var(--orange-bg); }
+  .feedback.r { border-color: var(--red); background: var(--red-bg); }
+  .slide-in { animation: slideIn .3s ease-out; }
+  @keyframes slideIn { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  @media print {
+    body { background: #fff; } .nav, .no-print { display: none !important; }
+    .card { box-shadow: none; border: 1px solid #ddd; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="tooth">🦷</div>
+    <h1>Kaz-Check</h1>
+    <p>Hodnocení rizika zubního kazu – 18 otázek</p>
+  </header>
+
+  <section id="intro">
+    <div class="card">
+      <h2 style="margin-top:0">Vyberte věkovou skupinu</h2>
+      <p style="color:var(--muted);margin:0">Otázky jsou přizpůsobené věku. U malých dětí odpovídá rodič.</p>
+      <div class="ages" id="ages"></div>
+      <div class="legend">
+        <span><i class="dot g"></i>Nízké riziko</span>
+        <span><i class="dot o"></i>Střední riziko</span>
+        <span><i class="dot r"></i>Vysoké riziko</span>
+      </div>
+    </div>
+    <div class="disclaimer">
+      ⚠️ Tato aplikace <b>nenahrazuje vyšetření u zubního lékaře</b>. Odhaduje pouze míru rizika vzniku zubního kazu
+      na základě vašich odpovědí. Kaz s jistotou určí jen stomatolog (prohlídka, případně RTG).
+    </div>
+  </section>
+
+  <section id="quiz" class="hidden">
+    <div class="card">
+      <div class="meta"><span id="groupLabel"></span><span id="counter"></span></div>
+      <div class="progress"><div id="bar"></div><span class="runner kid-only" id="runner">🦷</span></div>
+      <div class="mid-only gauge-wrap">
+        <div class="gauge"><span class="g"></span><span class="o"></span><span class="r"></span><i id="needle"></i></div>
+        <div class="gauge-label" id="gaugeLabel"></div>
+      </div>
+      <div class="kid-only">
+        <div class="stars" id="stars"></div>
+        <div class="stage">
+          <div class="bubble" id="bubble"></div>
+          <div class="mascot" id="mascot"></div>
+          <div class="q-emoji" id="qEmoji"></div>
+        </div>
+      </div>
+      <div id="qBody">
+        <div class="mid-only mid-emoji" id="midEmoji"></div>
+        <div class="title-row"><h2 class="q-title" id="qTitle"></h2><button class="speak kid-only" id="speakBtn" title="Přečíst nahlas">🔈</button></div>
+        <p class="q-hint" id="qHint"></p>
+        <div class="opts" id="opts"></div>
+        <div class="feedback hidden" id="feedback"></div>
+      </div>
+      <div class="nav">
+        <button class="btn ghost" id="backBtn">← Zpět</button>
+        <button class="btn" id="nextBtn" disabled>Další →</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="result" class="hidden"></section>
+</div>
+<button class="mute kid-only" id="muteBtn" title="Zvuk">🔊</button>
+
+<div class="overlay hidden" id="overlay"></div>
+<script>
+const YES_NO_RED = [["Ano", "r"], ["Ne", "g"]];
+const VISITS = [["Ano, pravidelně 1–2× ročně", "g"], ["Nepravidelně / jen při potížích", "o"], ["Nikdy / déle než 2 roky ne", "r"]];
+const BRUSH = [["2× denně a více", "g"], ["1× denně", "o"], ["Méně než 1× denně", "r"]];
+const PASTE = [["Ano, pastu s fluoridem", "g"], ["Nevím", "o"], ["Ne, pastu bez fluoridu", "r"]];
+
+const GROUPS = {
+  kids: {
+    label: "Děti 0–6 let", icon: "👶", sub: "odpovídá rodič",
+    questions: [
+      { q: "Měla matka nebo hlavní pečující osoba zubní kaz v posledních 12 měsících?", h: "Bakterie způsobující kaz se často přenášejí z rodiče na dítě.",
+        o: [["Ano", "r"], ["Nevím", "o"], ["Ne", "g"]], tip: "Ošetřete kazy rodičů – sníží se přenos bakterií na dítě." },
+      { q: "Má dítě sourozence s aktivním zubním kazem?", o: [["Ano", "o"], ["Ne / nemá sourozence", "g"]],
+        tip: "Celá rodina by měla mít pravidelné preventivní prohlídky." },
+      { q: "Kolikrát denně dítě jí sladkosti nebo sladké svačiny mimo hlavní jídla?",
+        o: [["0–1×", "g"], ["2–3×", "o"], ["4× a více", "r"]], tip: "Omezte sladké na hlavní jídla, mezi jídly nabízejte zeleninu, sýr, vodu." },
+      { q: "Pije dítě během dne sladké nápoje (džus, sirup, slazený čaj, mléko s příchutí)?",
+        o: [["Zřídka / vůbec", "g"], ["1× denně", "o"], ["Několikrát denně nebo popíjí průběžně", "r"]], tip: "Nejlepším nápojem je voda. Džusy ředit a podávat jen k jídlu." },
+      { q: "Usíná dítě s lahví nebo u prsu s jiným nápojem než vodou?", o: [["Ano, pravidelně", "r"], ["Občas", "o"], ["Ne", "g"]],
+        tip: "Na noc jen voda. Noční pití mléka/sladkého je hlavní příčina kazů raného dětství." },
+      { q: "Namáčíte dudlík do medu, cukru nebo sirupu?", o: YES_NO_RED, tip: "Dudlík nikdy nesladit." },
+      { q: "Olizujete dítěti lžičku nebo dudlík?", h: "Například při ochutnávání jídla nebo „čištění“ dudlíku.", o: [["Ano", "o"], ["Ne", "g"]],
+        tip: "Nepoužívejte stejnou lžičku a dudlík neolizujte – přenášíte bakterie." },
+      { q: "Jak často dítě čistí zuby?", o: BRUSH, tip: "Čistěte zuby 2× denně, večer je nejdůležitější." },
+      { q: "Dočišťuje dítěti zuby dospělý?", h: "Doporučeno minimálně do 8 let.", o: [["Ano, vždy", "g"], ["Občas", "o"], ["Ne, čistí si samo / vůbec", "r"]],
+        tip: "Dítě samo zuby dobře nevyčistí – dospělý by měl vždy dočistit." },
+      { q: "Používáte dětskou zubní pastu s fluoridem?", h: "Do 6 let pasta s 1000 ppm F, množství velikosti hrášku (do 2 let zrnko rýže).", o: PASTE,
+        tip: "Používejte dětskou pastu s fluoridem (1000 ppm) v přiměřeném množství." },
+      { q: "Vidíte na zubech dítěte bílé křídové skvrny (hlavně u dásní)?", h: "Bílé matné skvrny jsou první známkou počínajícího kazu.",
+        o: [["Ano", "r"], ["Nevím", "o"], ["Ne", "g"]], tip: "Bílé skvrny lze v počátku zastavit fluoridem – navštivte zubaře." },
+      { q: "Vidíte na zubech hnědé/černé skvrny nebo díry?", o: [["Ano", "r"], ["Nevím", "o"], ["Ne", "g"]], tip: "Objednejte dítě co nejdříve k zubaři." },
+      { q: "Mělo dítě už někdy plombu nebo vytržený zub kvůli kazu?", o: YES_NO_RED, tip: "Prodělaný kaz zvyšuje riziko dalších – častější kontroly a fluoridace u zubaře." },
+      { q: "Je na zubech viditelný povlak (plak)?", o: [["Ano", "o"], ["Ne", "g"]], tip: "Plak je nutné odstranit důkladným čištěním každý den." },
+      { q: "Chodí dítě na preventivní prohlídky k zubaři?", h: "První návštěva se doporučuje při prořezání prvního zubu, nejpozději do 1 roku.", o: VISITS,
+        tip: "Preventivní prohlídky 2× ročně jsou pro děti hrazené pojišťovnou." },
+      { q: "Užívá dítě dlouhodobě sladké sirupy/léky nebo má zvláštní zdravotní potřeby?", o: [["Ano", "o"], ["Ne", "g"]],
+        tip: "Po podání sladkého léku vypláchněte ústa vodou, poraďte se s lékařem o variantách bez cukru." },
+      { q: "Narodilo se dítě předčasně nebo s nízkou porodní hmotností?", h: "Může být spojeno s vadami skloviny.", o: [["Ano", "o"], ["Ne", "g"]],
+        tip: "Sledujte kvalitu skloviny, zubař může doporučit zvýšenou fluoridovou prevenci." },
+      { q: "Používáte doma fluoridovanou kuchyňskou sůl?", o: [["Ano", "g"], ["Nevím", "o"], ["Ne", "o"]], tip: "Fluoridovaná sůl je jednoduchý doplňkový zdroj fluoridu." },
+    ]
+  },
+  teens: {
+    label: "Děti a mladiství 7–17 let", icon: "🧒", sub: "školní věk a dospívání",
+    questions: [
+      { q: "Kolik nových kazů (plomb) bylo za poslední rok?", o: [["Žádný", "g"], ["1–2", "o"], ["3 a více", "r"]], tip: "Častější kontroly a profesionální fluoridace u zubaře." },
+      { q: "Vidíte na zubech díry nebo hnědé/černé skvrny?", o: [["Ano", "r"], ["Nevím", "o"], ["Ne", "g"]], tip: "Co nejdříve navštivte zubaře." },
+      { q: "Jsou na zubech bílé křídové skvrny?", o: [["Ano", "r"], ["Nevím", "o"], ["Ne", "g"]], tip: "Počínající kaz – lze zastavit fluoridem a lepší hygienou." },
+      { q: "Kolikrát denně jíte sladkosti nebo sladké svačiny mimo hlavní jídla?", o: [["0–1×", "g"], ["2–3×", "o"], ["4× a více", "r"]],
+        tip: "Důležitější než množství je frekvence – sladké jen k jídlu." },
+      { q: "Jak často pijete slazené, energetické nebo sycené nápoje?", o: [["Zřídka / vůbec", "g"], ["Asi 1× denně", "o"], ["Několikrát denně", "r"]],
+        tip: "Slazené a kyselé nápoje narušují sklovinu – pijte hlavně vodu." },
+      { q: "Jíte nebo pijete sladké po večerním vyčištění zubů?", o: [["Ano, často", "r"], ["Občas", "o"], ["Ne", "g"]], tip: "Po večerním čištění už jen voda." },
+      { q: "Jak často si čistíte zuby?", o: BRUSH, tip: "Čistěte 2× denně alespoň 2 minuty." },
+      { q: "Používáte zubní pastu s fluoridem?", h: "Od 6 let pasta s 1450 ppm fluoridu.", o: PASTE, tip: "Používejte pastu s 1450 ppm fluoridu, po čištění jen vyplivnout, nevyplachovat." },
+      { q: "Čistíte mezizubní prostory (nit, mezizubní kartáčky)?", o: [["Denně", "g"], ["Občas", "o"], ["Nikdy", "o"]], tip: "Kazy často vznikají mezi zuby – zkuste zubní nit nebo kartáčky." },
+      { q: "Nosíte rovnátka?", o: [["Fixní rovnátka", "o"], ["Snímací rovnátka", "o"], ["Ne", "g"]], tip: "U rovnátek je nutná pečlivější hygiena, ideálně i fluoridová ústní voda." },
+      { q: "Máte zapečetěné rýhy stoliček (pečetidla)?", o: [["Ano", "g"], ["Nevím", "o"], ["Ne", "o"]], tip: "Zeptejte se zubaře na pečetění rýh stálých stoliček." },
+      { q: "Chodíte na preventivní prohlídky k zubaři?", o: VISITS, tip: "Prohlídky 2× ročně jsou do 18 let hrazené pojišťovnou." },
+      { q: "Krvácejí vám dásně nebo máte na zubech viditelný povlak?", o: [["Ano", "o"], ["Ne", "g"]], tip: "Krvácení signalizuje plak – zlepšete čištění u dásní." },
+      { q: "Máte pocit sucha v ústech nebo užíváte léky, které snižují tvorbu slin?", o: [["Ano", "r"], ["Ne", "g"]], tip: "Sliny chrání zuby – pijte vodu, žvýkejte žvýkačky bez cukru, poraďte se s lékařem." },
+      { q: "Mají rodiče nebo sourozenci časté zubní kazy?", o: [["Ano", "o"], ["Ne", "g"]], tip: "Rodinná zátěž – prevence je o to důležitější." },
+      { q: "Kouříte nebo vapujete?", o: [["Ano", "o"], ["Ne", "g"]], tip: "Kouření a vaping vysušují ústa a poškozují dásně." },
+      { q: "Trpíte častým zvracením, refluxem nebo poruchou příjmu potravy?", o: [["Ano", "r"], ["Ne", "g"]], tip: "Žaludeční kyseliny rozpouští sklovinu – svěřte se lékaři, po zvracení nečistěte hned, jen vypláchněte." },
+      { q: "Máte zdravotní omezení, které ztěžuje čištění zubů?", h: "Např. motorické potíže, ADHD, mentální postižení.", o: [["Ano", "o"], ["Ne", "g"]],
+        tip: "Pomůže elektrický kartáček a dohled/dočištění druhou osobou." },
+    ]
+  },
+  adults: {
+    label: "Dospělí 18+", icon: "🧑", sub: "dospělí a senioři",
+    questions: [
+      { q: "Kolik nových kazů (plomb) jste měli za poslední 3 roky?", o: [["Žádný", "g"], ["1–2", "o"], ["3 a více", "r"]], tip: "Domluvte se se zubařem na častějších kontrolách a fluoridaci." },
+      { q: "Vidíte na zubech díry, hnědé/černé skvrny nebo vám zub citlivě reaguje na sladké?", o: [["Ano", "r"], ["Nevím", "o"], ["Ne", "g"]], tip: "Možný aktivní kaz – objednejte se k zubaři." },
+      { q: "Máte odhalené zubní krčky (ustupující dásně)?", o: [["Ano", "o"], ["Nevím", "o"], ["Ne", "g"]], tip: "Krčky jsou náchylné ke kazu – používejte pastu s vyšším obsahem fluoridu dle doporučení zubaře." },
+      { q: "Máte často pocit sucha v ústech?", o: [["Ano", "r"], ["Ne", "g"]], tip: "Sucho v ústech výrazně zvyšuje riziko kazu – pijte vodu, používejte náhrady slin, žvýkačky s xylitolem." },
+      { q: "Užíváte pravidelně léky, které mohou snižovat tvorbu slin?", h: "Např. antidepresiva, léky na tlak, antihistaminika, sedativa.", o: [["Ano", "o"], ["Nevím", "o"], ["Ne", "g"]],
+        tip: "Informujte zubaře o lécích, které užíváte." },
+      { q: "Kolikrát denně jíte sladkosti nebo sladké svačiny mimo hlavní jídla?", o: [["0–1×", "g"], ["2–3×", "o"], ["4× a více", "r"]], tip: "Omezte frekvenci cukrů, sladké jen k jídlu." },
+      { q: "Jak často pijete slazené nebo kyselé nápoje (limonády, džusy, slazená káva)?", o: [["Zřídka / vůbec", "g"], ["Asi 1× denně", "o"], ["Několikrát denně / upíjíte průběžně", "r"]],
+        tip: "Neupíjejte sladké nápoje celý den – pijte vodu nebo neslazené nápoje." },
+      { q: "Jak často si čistíte zuby?", o: BRUSH, tip: "Čistěte 2× denně alespoň 2 minuty." },
+      { q: "Používáte zubní pastu s fluoridem?", o: PASTE, tip: "Pasta s 1450 ppm fluoridu, po čištění nevyplachovat vodou." },
+      { q: "Čistíte mezizubní prostory (nit, mezizubní kartáčky)?", o: [["Denně", "g"], ["Občas", "o"], ["Nikdy", "o"]], tip: "Mezizubní čištění denně – zde vzniká mnoho kazů." },
+      { q: "Chodíte na preventivní prohlídky k zubaři?", o: VISITS, tip: "Preventivní prohlídka 1× ročně (hrazeno pojišťovnou), dentální hygiena dle potřeby." },
+      { q: "Krvácejí vám dásně nebo máte zubní kámen/povlak?", o: [["Ano", "o"], ["Ne", "g"]], tip: "Navštivte dentální hygienu." },
+      { q: "Máte korunky, můstky, zubní náhradu nebo rovnátka?", o: [["Ano", "o"], ["Ne", "g"]], tip: "Okraje náhrad jsou rizikové – pečlivě je čistěte, používejte mezizubní kartáčky." },
+      { q: "Kouříte (včetně vapování a nikotinových sáčků)?", o: [["Ano", "o"], ["Ne", "g"]], tip: "Kouření zhoršuje stav dásní a vysušuje ústa." },
+      { q: "Pijete často alkohol nebo užíváte drogy?", o: [["Ano", "o"], ["Ne", "g"]], tip: "Alkohol a drogy snižují tvorbu slin a zhoršují hygienu." },
+      { q: "Podstoupili jste ozařování hlavy/krku nebo chemoterapii?", o: [["Ano", "r"], ["Ne", "g"]], tip: "Vysoké riziko – nutná intenzivní fluoridová prevence pod dohledem zubaře." },
+      { q: "Trpíte refluxem, častým zvracením nebo poruchou příjmu potravy?", o: [["Ano", "r"], ["Ne", "g"]], tip: "Kyseliny poškozují sklovinu – řešte s lékařem, po zvracení jen vypláchnout." },
+      { q: "Máte cukrovku nebo omezenou zručnost při čištění zubů?", h: "Např. artritida, třes, po mrtvici.", o: [["Ano", "o"], ["Ne", "g"]],
+        tip: "Pomůže elektrický kartáček, u diabetu pečlivá kontrola glykémie i ústního zdraví." },
+    ]
+  }
+};
+
+const LEVEL = {
+  r: { name: "Vysoké riziko", icon: "🔴" },
+  o: { name: "Střední riziko", icon: "🟠" },
+  g: { name: "Nízké riziko", icon: "🟢" },
+};
+
+// Obrázky k otázkám a ikony k odpovědím pro dětský režim (pořadí odpovídá GROUPS.kids)
+const KIDS_FX = [
+  ["👩", ["😬", "🤷", "😊"]], ["👧", ["😬", "👍"]], ["🍭", ["🍎", "🍪", "🍬"]],
+  ["🧃", ["💧", "🧃", "🥤"]], ["🍼", ["🍼", "🤏", "😴"]], ["🍯", ["🍯", "🚫"]],
+  ["🥄", ["👅", "🚫"]], ["🪥", ["🌞🌙", "🌞", "❌"]], ["🧑‍🍼", ["🤝", "🤏", "🙅"]],
+  ["🧴", ["✅", "🤷", "❌"]], ["🔍", ["⚪", "🤷", "✨"]], ["🕳️", ["🟤", "🤷", "✨"]],
+  ["🩺", ["🩹", "✨"]], ["🦠", ["🦠", "✨"]], ["👩‍⚕️", ["📅", "🤷", "🚫"]],
+  ["💊", ["💊", "🚫"]], ["👶", ["⏱️", "👍"]], ["🧂", ["✅", "🤷", "❌"]],
+];
+GROUPS.kids.questions.forEach((q, i) => { q.e = KIDS_FX[i][0]; q.i = KIDS_FX[i][1]; });
+
+const MID_E = {
+  teens: ["🦷", "🕳️", "⚪", "🍫", "🥤", "🌙", "🪥", "🧴", "🧵", "😬", "🛡️", "👩‍⚕️", "🩸", "🏜️", "👨‍👩‍👧", "🚬", "🤢", "♿"],
+  adults: ["🦷", "🕳️", "📉", "🏜️", "💊", "🍫", "🥤", "🪥", "🧴", "🧵", "👩‍⚕️", "🩸", "👑", "🚬", "🍷", "☢️", "🤢", "🩺"],
+};
+Object.entries(MID_E).forEach(([k, arr]) => GROUPS[k].questions.forEach((q, i) => { q.e = arr[i]; }));
+
+const KID_MSG = {
+  g: ["Super! ⭐", "Zoubek se směje! 😁", "Paráda! 🎉", "Bezva! 💪", "Hurá! 🌟"],
+  o: ["Hmm, to by šlo líp 🤔", "Pozor, zoubek váhá 😐", "Skoro! 🙂"],
+  r: ["Au! Zoubek pláče 😢", "Ou, to zoubek nemá rád 😟", "Bacil útočí! 🦠"],
+};
+
+const TOOTH_PATH = "M30 10 C10 10 5 35 12 60 C18 80 22 120 35 120 C45 120 45 85 60 85 C75 85 75 120 85 120 C98 120 102 80 108 60 C115 35 110 10 90 10 C75 10 70 18 60 18 C50 18 45 10 30 10 Z";
+function mascotSVG(lvl) {
+  const mouth = { g: "M42 62 Q60 82 78 62", o: "M45 69 L75 69", r: "M42 76 Q60 58 78 76" }[lvl];
+  const body = { g: "#ffffff", o: "#fff8e1", r: "#fff0e8" }[lvl];
+  const extras = {
+    g: `<text x="96" y="22" font-size="18">✨</text><text x="2" y="40" font-size="14">✨</text>
+        <ellipse cx="38" cy="58" rx="7" ry="4" fill="#ffb3cf"/><ellipse cx="82" cy="58" rx="7" ry="4" fill="#ffb3cf"/>`,
+    o: `<circle cx="84" cy="34" r="5" fill="#d7a86e" opacity=".7"/>`,
+    r: `<circle cx="84" cy="34" r="7" fill="#8d6e63"/><circle cx="34" cy="80" r="5" fill="#8d6e63"/>
+        <path d="M44 52 q1 8 -2 12" stroke="#64b5f6" stroke-width="3" fill="none"/><text x="96" y="26" font-size="18">🦠</text>`,
+  }[lvl];
+  return `<svg viewBox="0 0 120 130">
+    <path d="${TOOTH_PATH}"
+      fill="${body}" stroke="#90caf9" stroke-width="4"/>
+    <circle cx="45" cy="45" r="9" fill="#fff" stroke="#263238" stroke-width="1.5"/><circle cx="75" cy="45" r="9" fill="#fff" stroke="#263238" stroke-width="1.5"/>
+    <g class="pupils"><circle cx="45" cy="45" r="5.5" fill="#263238"/><circle cx="75" cy="45" r="5.5" fill="#263238"/>
+    <circle cx="47" cy="43" r="1.8" fill="#fff"/><circle cx="77" cy="43" r="1.8" fill="#fff"/></g>
+    <path d="${mouth}" stroke="#263238" stroke-width="4" fill="none" stroke-linecap="round"/>${extras}</svg>`;
+}
+
+let muted = false, actx = null;
+function tone(freqs, type = "sine", step = 0.13, vol = 0.18) {
+  if (muted) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    freqs.forEach((f, i) => {
+      const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + i * step;
+      o.type = type; o.frequency.value = f;
+      g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+      o.connect(g).connect(actx.destination); o.start(t); o.stop(t + 0.26);
+    });
+  } catch (e) {}
+}
+function beep(lvl) {
+  tone({ g: [660, 880], o: [520], r: [330, 220] }[lvl], lvl === "r" ? "triangle" : "sine");
+}
+const giggle = () => tone([700, 900, 760, 1000, 820], "sine", 0.07, 0.12);
+const popSound = () => tone([900 + Math.random() * 300], "square", 0.1, 0.08);
+const fanfare = () => tone([523, 659, 784, 1047], "sine", 0.12, 0.18);
+
+function speak(text) {
+  if (muted || !("speechSynthesis" in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "cs-CZ"; u.rate = 0.95; u.pitch = 1.15;
+  const v = speechSynthesis.getVoices().find(v => v.lang && v.lang.toLowerCase().startsWith("cs"));
+  if (v) u.voice = v;
+  speechSynthesis.speak(u);
+}
+
+// Oči maskota sledují kurzor / prst
+document.addEventListener("pointermove", e => {
+  document.querySelectorAll(".mascot svg").forEach(svg => {
+    const r = svg.getBoundingClientRect();
+    const dx = e.clientX - (r.left + r.width * 0.5), dy = e.clientY - (r.top + r.height * 0.35);
+    const d = Math.hypot(dx, dy) || 1, k = Math.min(3.2, d / 40);
+    svg.querySelectorAll(".pupils").forEach(p => p.setAttribute("transform", `translate(${(dx / d) * k} ${(dy / d) * k})`));
+  });
+});
+
+function evaluate(levels) {
+  const n = { r: 0, o: 0, g: 0 };
+  levels.forEach(l => n[l]++);
+  const score = n.o + n.r * 3;
+  // Vysoké: 2+ červené faktory nebo skóre ≥ 12; Střední: 1 červený nebo 3+ oranžové
+  let overall = "g";
+  if (n.r >= 2 || score >= 12) overall = "r";
+  else if (n.r >= 1 || n.o >= 3) overall = "o";
+  return { n, overall };
+}
+
+function confetti(set, count = 40) {
+  for (let i = 0; i < count; i++) {
+    const c = document.createElement("div");
+    c.className = "confetti";
+    c.textContent = set[Math.floor(Math.random() * set.length)];
+    c.style.left = Math.random() * 100 + "vw";
+    c.style.animationDuration = 2 + Math.random() * 2.5 + "s";
+    c.style.animationDelay = Math.random() * 0.8 + "s";
+    document.body.appendChild(c);
+    setTimeout(() => c.remove(), 5500);
+  }
+}
+
+let groupKey = null, idx = 0, answers = [], shields = 0, gamesPlayed = new Set();
+const $ = id => document.getElementById(id);
+const isKids = () => groupKey === "kids";
+const answeredLevels = () => answers.map((a, i) => a === null ? null : GROUPS[groupKey].questions[i].o[a][1]).filter(Boolean);
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+
+$("muteBtn").onclick = () => { muted = !muted; $("muteBtn").textContent = muted ? "🔇" : "🔊"; if (muted && window.speechSynthesis) speechSynthesis.cancel(); };
+
+function show(id) {
+  ["intro", "quiz", "result"].forEach(s => $(s).classList.toggle("hidden", s !== id));
+  if (id === "intro") { document.body.classList.remove("kids", "mid"); if (window.speechSynthesis) speechSynthesis.cancel(); }
+  window.scrollTo(0, 0);
+}
+
+function renderAges() {
+  $("ages").innerHTML = Object.entries(GROUPS).map(([k, g]) =>
+    `<button class="age-btn" data-k="${k}"><div class="ico">${g.icon}</div><b>${g.label}</b><span>${g.sub}</span></button>`
+  ).join("");
+  document.querySelectorAll(".age-btn").forEach(b => b.onclick = () => start(b.dataset.k));
+}
+
+function start(k) {
+  groupKey = k; idx = 0; shields = 0; gamesPlayed = new Set();
+  answers = new Array(GROUPS[k].questions.length).fill(null);
+  document.body.classList.toggle("kids", isKids());
+  document.body.classList.toggle("mid", !isKids());
+  $("groupLabel").textContent = GROUPS[k].icon + " " + GROUPS[k].label;
+  show("quiz"); renderQuestion();
+  if (isKids()) say("Ahoj, já jsem Zubík! 👋", "g");
+}
+
+/* ---------- Střední interaktivita pro 7–17 a 18+ ---------- */
+function updateGauge() {
+  const lv = answeredLevels();
+  if (!lv.length) { $("needle").style.left = "8%"; $("gaugeLabel").textContent = "Průběžné riziko: zatím bez odpovědí"; return; }
+  const { n, overall } = evaluate(lv);
+  // pozice uvnitř barevného pásma podle podílu rizikových odpovědí
+  const within = Math.min(1, (n.o + n.r * 3) / Math.max(6, lv.length));
+  const base = { g: 0, o: 1, r: 2 }[overall];
+  $("needle").style.left = `${((base + 0.15 + within * 0.7) / 3) * 100}%`;
+  $("gaugeLabel").textContent = `Průběžné riziko: ${LEVEL[overall].name.split(" ")[0]}`;
+}
+
+function showFeedback(q, lvl) {
+  const fb = $("feedback");
+  fb.className = `feedback ${lvl}`;
+  fb.innerHTML = lvl === "g" ? "✓ Výborně, to je ochranný faktor." : `💡 ${q.tip}`;
+}
+
+/* ---------- Interaktivní režim 0–6 ---------- */
+function updateKidStage() {
+  const lv = answeredLevels();
+  const stars = lv.filter(l => l === "g").length;
+  $("stars").textContent = `Hvězdičky: ⭐ ${stars}` + (shields ? `   ·   Štíty: 🛡️ ${shields}` : "");
+  $("mascot").innerHTML = mascotSVG(lv.length ? evaluate(lv).overall : "g");
+  $("runner").style.left = `${(idx / GROUPS[groupKey].questions.length) * 100}%`;
+}
+
+function say(text, lvl) {
+  const b = $("bubble");
+  b.textContent = text;
+  b.className = `bubble ${lvl || ""} show`;
+  clearTimeout(say.t);
+  say.t = setTimeout(() => b.classList.remove("show"), 2200);
+}
+
+function animate(el, cls) {
+  el.classList.remove("bounce", "shake", "wobble");
+  void el.offsetWidth;
+  el.classList.add(cls);
+}
+
+function react(lvl) {
+  beep(lvl);
+  say(pick(KID_MSG[lvl]), lvl);
+  animate($("mascot"), { g: "bounce", o: "wobble", r: "shake" }[lvl]);
+  if (lvl === "g") { $("stars").classList.remove("pop"); void $("stars").offsetWidth; $("stars").classList.add("pop"); }
+}
+
+const TICKLE = ["Hihi, to lechtá! 😆", "Ahoj! Já jsem Zubík 🦷", "Čistíš mi zoubky? 🪥", "Mám rád vodu, ne limonádu! 💧", "Jů, ty jsi šikula! 🌟", "Bacily, utíkejte! 🦠💨"];
+$("mascot").onclick = () => { giggle(); say(pick(TICKLE), "g"); animate($("mascot"), "bounce"); };
+$("speakBtn").onclick = () => {
+  const q = GROUPS[groupKey].questions[idx];
+  speak(q.q + " Možnosti: " + q.o.map(o => o[0]).join(", "));
+  animate($("mascot"), "wobble");
+};
+
+function renderQuestion(animateIn = true) {
+  const qs = GROUPS[groupKey].questions, q = qs[idx];
+  $("counter").textContent = `Otázka ${idx + 1} / ${qs.length}`;
+  $("bar").style.width = `${(idx / qs.length) * 100}%`;
+  $("qTitle").textContent = q.q;
+  $("qHint").textContent = q.h || "";
+  $("qHint").style.display = q.h ? "" : "none";
+  const kids = isKids();
+  if (kids) { $("qEmoji").textContent = q.e; updateKidStage(); }
+  else {
+    $("midEmoji").textContent = q.e;
+    updateGauge();
+    if (answers[idx] !== null) showFeedback(q, q.o[answers[idx]][1]);
+    else $("feedback").className = "feedback hidden";
+    if (animateIn) animate($("qBody"), "slide-in");
+  }
+  $("opts").innerHTML = q.o.map((o, i) => {
+    const sel = answers[idx] === i ? `sel ${o[1]}` : "";
+    const ic = kids ? `<span class="ic">${q.i[i]}</span>` : "";
+    return `<button class="opt ${sel}" data-i="${i}">${ic}${o[0]}</button>`;
+  }).join("");
+  document.querySelectorAll("#opts .opt").forEach(b => b.onclick = () => {
+    answers[idx] = +b.dataset.i;
+    const current = idx, lvl = q.o[answers[current]][1];
+    renderQuestion(false);
+    if (kids) {
+      react(lvl);
+      setTimeout(() => { if (idx === current && $("overlay").classList.contains("hidden")) next(); }, 1300);
+    } else if (lvl === "g") {
+      // Ochranná odpověď → automaticky dál; rizikovou si uživatel přečte a pokračuje sám
+      setTimeout(() => { if (idx === current && answers[current] !== null && q.o[answers[current]][1] === "g") next(); }, 900);
+    }
+  });
+  $("nextBtn").disabled = answers[idx] === null;
+  $("nextBtn").textContent = idx === qs.length - 1 ? "Vyhodnotit ✓" : "Další →";
+  $("backBtn").textContent = idx === 0 ? "← Změnit věk" : "← Zpět";
+}
+
+function next() {
+  if (answers[idx] === null) return;
+  if (isKids() && (idx === 5 || idx === 11) && !gamesPlayed.has(idx)) {
+    gamesPlayed.add(idx);
+    return germGame(idx, () => { idx++; renderQuestion(); });
+  }
+  if (idx < GROUPS[groupKey].questions.length - 1) { idx++; renderQuestion(); }
+  else renderResult();
+}
+
+$("nextBtn").onclick = next;
+$("backBtn").onclick = () => { if (idx === 0) show("intro"); else { idx--; renderQuestion(); } };
+
+/* Mini-hra: Bacil útok! – počet bacilů roste s rizikovými odpověďmi v posledním bloku */
+function germGame(endIdx, done) {
+  const block = answers.slice(endIdx - 5, endIdx + 1).map((a, k) => GROUPS.kids.questions[endIdx - 5 + k].o[a][1]);
+  const total = 4 + block.filter(l => l !== "g").length;
+  const ov = $("overlay");
+  ov.innerHTML = `
+    <div class="game">
+      <h2>🦠 Bacil útok! 🦠</h2>
+      <div style="color:var(--muted)">Ťukni na všechny bacily a zachraň Zubíka!</div>
+      <div class="arena" id="arena"><div class="mascot">${mascotSVG(total > 6 ? "r" : "o")}</div></div>
+      <div class="stars" id="germLeft"></div>
+      <div class="nav" style="justify-content:center"><button class="btn ghost" id="germSkip">Přeskočit</button></div>
+    </div>`;
+  ov.classList.remove("hidden");
+  speak("Bacil útok! Ťukni na všechny bacily!");
+  const arena = $("arena");
+  let left = total;
+  const updateLeft = () => $("germLeft").textContent = `Zbývá bacilů: ${left}`;
+  updateLeft();
+  const place = el => { el.style.left = 10 + Math.random() * 190 + "px"; el.style.top = 10 + Math.random() * 200 + "px"; };
+  const germs = [];
+  for (let i = 0; i < total; i++) {
+    const g = document.createElement("div");
+    g.className = "germ";
+    g.textContent = pick(["🦠", "🦠", "👾", "🍬"]);
+    g.style.animationDelay = Math.random() * .5 + "s";
+    place(g);
+    g.onpointerdown = () => {
+      if (g.classList.contains("popped")) return;
+      g.textContent = "💥"; g.classList.add("popped"); popSound();
+      left--; updateLeft();
+      if (!left) win();
+    };
+    arena.appendChild(g); germs.push(g);
+  }
+  const mover = setInterval(() => germs.forEach(g => !g.classList.contains("popped") && place(g)), 1100);
+  const finish = () => { clearInterval(mover); ov.classList.add("hidden"); ov.innerHTML = ""; done(); };
+  function win() {
+    clearInterval(mover);
+    shields++;
+    fanfare();
+    confetti(["⭐", "🛡️", "✨"], 25);
+    arena.innerHTML = `<div class="mascot bounce">${mascotSVG("g")}</div>`;
+    $("germLeft").textContent = "Výborně! Zubík je zachráněn! +1 🛡️";
+    speak("Výborně! Zubík je zachráněn!");
+    $("germSkip").textContent = "Pokračovat →";
+    $("germSkip").className = "btn";
+  }
+  $("germSkip").onclick = finish;
+}
+
+/* Mini-hra: Vyčisti Zubíka – stíráním prstem/myší */
+function initBrushGame() {
+  const area = $("brushArea"), cv = $("brushCanvas"), cur = $("brushCursor");
+  if (!area) return;
+  const W = 240, H = 260, dpr = window.devicePixelRatio || 1;
+  cv.width = W * dpr; cv.height = H * dpr;
+  const ctx = cv.getContext("2d");
+  ctx.scale(dpr, dpr);
+  ctx.save();
+  ctx.scale(W / 120, H / 130);
+  ctx.clip(new Path2D(TOOTH_PATH));
+  ctx.scale(120 / W, 130 / H);
+  const colors = ["rgba(205,170,80,.85)", "rgba(160,120,60,.85)", "rgba(220,200,110,.8)"];
+  for (let i = 0; i < 40; i++) {
+    ctx.fillStyle = pick(colors);
+    ctx.beginPath();
+    ctx.arc(45 + Math.random() * 150, 30 + Math.random() * 170, 12 + Math.random() * 18, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.font = "26px serif";
+  for (let i = 0; i < 6; i++) ctx.fillText("🦠", 40 + Math.random() * 150, 50 + Math.random() * 150);
+  ctx.restore();
+  const count = () => { const d = ctx.getImageData(0, 0, cv.width, cv.height).data; let c = 0; for (let i = 3; i < d.length; i += 16) if (d[i] > 30) c++; return c; };
+  const initial = count();
+  let drawing = false, done = false, moves = 0, last = null;
+  const pos = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height }; };
+  const scrub = p => {
+    if (done) return;
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.lineWidth = 34; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo((last || p).x, (last || p).y); ctx.lineTo(p.x, p.y); ctx.stroke();
+    last = p;
+    if (++moves % 6 === 0) {
+      if (moves % 24 === 0) tone([300 + Math.random() * 120], "triangle", 0.05, 0.04);
+      const pct = Math.min(100, Math.round((1 - count() / initial) * 100));
+      $("brushMeter").style.width = pct + "%";
+      $("brushPct").textContent = `Vyčištěno: ${pct} %`;
+      if (pct >= 85 && !done) {
+        done = true;
+        ctx.clearRect(0, 0, W, H);
+        $("brushMeter").style.width = "100%";
+        $("brushPct").textContent = "Hotovo! Zubík září čistotou ✨";
+        fanfare(); confetti(["✨", "🦷", "⭐", "🪥"], 50);
+        speak("Hotovo! Zubík září čistotou!");
+      }
+    }
+  };
+  area.onpointerdown = e => { drawing = true; last = null; try { area.setPointerCapture(e.pointerId); } catch (_) {} scrub(pos(e)); };
+  area.onpointermove = e => {
+    const r = area.getBoundingClientRect();
+    cur.style.display = "block"; cur.style.left = e.clientX - r.left + "px"; cur.style.top = e.clientY - r.top + "px";
+    if (drawing) scrub(pos(e));
+  };
+  area.onpointerup = area.onpointercancel = () => { drawing = false; last = null; };
+  area.onpointerleave = () => { cur.style.display = "none"; };
+}
+
+function renderResult() {
+  const qs = GROUPS[groupKey].questions;
+  const items = qs.map((q, i) => ({ q: q.q, ans: q.o[answers[i]][0], lvl: q.o[answers[i]][1], tip: q.tip }));
+  const { n, overall } = evaluate(items.map(i => i.lvl));
+
+  const advice = {
+    r: "Doporučujeme co nejdříve navštívit zubního lékaře. Je pravděpodobné, že kaz již máte nebo brzy vznikne. Zaměřte se na červené faktory níže.",
+    o: "Riziko vzniku kazu je zvýšené. Upravte návyky označené oranžově a červeně a nevynechávejte preventivní prohlídky.",
+    g: "Skvělé! Vaše riziko je nízké. Pokračujte v dobrých návycích a choďte na pravidelné prohlídky."
+  };
+
+  const group = (lvl, title) => {
+    const list = items.filter(i => i.lvl === lvl);
+    if (!list.length) return "";
+    return `<div class="card group"><h3><i class="dot ${lvl}"></i>${title} (${list.length})</h3>
+      ${list.map(i => `<div class="factor ${lvl}"><b>${i.q}</b><div class="ans">Vaše odpověď: ${i.ans}</div>
+      ${lvl !== "g" ? `<div class="tip">💡 ${i.tip}</div>` : ""}</div>`).join("")}</div>`;
+  };
+
+  const L = LEVEL[overall];
+  const kidMsg = {
+    g: "Zoubek je zdravý a šťastný! Jen tak dál 🦷💪",
+    o: "Zoubek potřebuje trochu víc péče. Pomozte mu! 🪥",
+    r: "Zoubek je smutný a potřebuje pomoc – a návštěvu u zubaře 🩺",
+  }[overall];
+  const kidBlock = isKids() ? `
+    <div class="card kid-result">
+      <div class="mascot bounce">${mascotSVG(overall)}</div>
+      <h2 style="margin:8px 0 4px">${kidMsg}</h2>
+      <div class="stars">Získané hvězdičky: ⭐ ${n.g} / ${items.length}</div>
+      <div style="font-size:1.4rem;letter-spacing:1px;word-break:break-all;line-height:1.6">${"⭐".repeat(n.g)}${"☆".repeat(items.length - n.g)}</div>
+      ${shields ? `<div class="stars">Štíty z bacilí hry: ${"🛡️".repeat(shields)}</div>` : ""}
+    </div>
+    <div class="card kid-result no-print">
+      <h2 style="margin:0">🪥 Vyčisti Zubíkovi zoubek!</h2>
+      <div style="color:var(--muted)">Drž prst nebo myš a drhni, dokud nebude čistý.</div>
+      <div class="brush-area" id="brushArea">
+        <div class="mascot">${mascotSVG("g")}</div>
+        <canvas id="brushCanvas"></canvas>
+        <div class="brush-cursor" id="brushCursor">🪥</div>
+      </div>
+      <div class="meter"><div id="brushMeter"></div></div>
+      <div class="stars" id="brushPct">Vyčištěno: 0 %</div>
+    </div>` : "";
+  $("result").innerHTML = kidBlock + `
+    <div class="result-head ${overall}">
+      <div style="font-size:2.6rem">${L.icon}</div>
+      <div>${GROUPS[groupKey].label}</div>
+      <h2>${L.name} zubního kazu</h2>
+      <div>${advice[overall]}</div>
+      <div class="counts">
+        <span class="count">🔴 ${n.r} vysoké</span>
+        <span class="count">🟠 ${n.o} střední</span>
+        <span class="count">🟢 ${n.g} v pořádku</span>
+      </div>
+    </div>
+    ${group("r", "Vysoce rizikové faktory")}
+    ${group("o", "Středně rizikové faktory")}
+    ${group("g", "Ochranné faktory / v pořádku")}
+    <div class="disclaimer">⚠️ Výsledek je pouze orientační odhad rizika, nikoli diagnóza. Přítomnost zubního kazu může potvrdit jen zubní lékař.</div>
+    <div class="nav no-print">
+      <button class="btn ghost" onclick="show('intro')">↺ Začít znovu</button>
+      <button class="btn" onclick="window.print()">🖨️ Vytisknout výsledek</button>
+    </div>`;
+  show("result");
+  if (isKids()) {
+    beep(overall);
+    speak(kidMsg.replace(/[^\p{L}\p{N}\s.,!–-]/gu, ""));
+    initBrushGame();
+    if (overall === "g") confetti(["🎉", "⭐", "🦷", "✨", "🎈"], 60);
+    else if (overall === "o") confetti(["⭐", "🪥", "✨"], 25);
+  }
+}
+
+renderAges();
+</script>
+</body>
+</html>
