@@ -2,14 +2,20 @@
 <html lang="cs">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#6750c8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kaz-Check">
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="manifest" href="./manifest.webmanifest">
 <title>Kaz-Check – hodnocení rizika zubního kazu</title>
 <style>
   :root {
     --red: #e53935; --red-bg: #fdecea;
     --orange: #fb8c00; --orange-bg: #fff3e0;
     --green: #43a047; --green-bg: #e8f5e9;
-    --blue: #1e88e5; --text: #263238; --muted: #607d8b;
+    --blue: #1e88e5; --text: #263238; --muted: #526773;
     --accent: #6750c8; --accent-dark: #4b36a3;
   }
   * { box-sizing: border-box; }
@@ -18,11 +24,11 @@
     background: linear-gradient(135deg, #f1edff 0%, #f4faff 38%, #fff7f0 72%, #f3fbf7 100%);
     color: var(--text); min-height: 100vh;
   }
-  .wrap { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: max(24px, env(safe-area-inset-top)) 16px max(48px, env(safe-area-inset-bottom)); }
   header { text-align: center; margin-bottom: 20px; }
   header h1 { margin: 8px 0 4px; font-size: 2rem; color: var(--accent-dark); }
   header p { margin: 0; color: var(--muted); }
-  .tooth { font-size: 3rem; }
+  .tooth { display: block; width: 68px; height: 68px; margin: 0 auto; border-radius: 20%; }
   .card {
     background: rgba(255,255,255,.94); border: 1px solid #e8e3f7; border-radius: 18px; padding: 24px;
     box-shadow: 0 10px 30px rgba(76, 62, 132, .1); margin-bottom: 16px;
@@ -39,6 +45,7 @@
   .age-btn .ico { font-size: 2.4rem; }
   .age-btn b { display: block; font-size: 1.15rem; margin: 6px 0 2px; }
   .age-btn span { color: var(--muted); font-size: .9rem; }
+  button { min-height: 44px; touch-action: manipulation; }
   button:focus-visible { outline: 3px solid #33256f; outline-offset: 3px; }
   .legend { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; margin-top: 18px; font-size: .9rem; }
   .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
@@ -58,17 +65,17 @@
   .nav { display: flex; justify-content: space-between; margin-top: 20px; gap: 10px; }
   .btn {
     font: inherit; padding: 11px 20px; border-radius: 10px; border: none; cursor: pointer;
-    background: linear-gradient(135deg, var(--accent), #4c87cf); color: #fff; font-weight: 600;
+    background: linear-gradient(135deg, var(--accent), #3367b5); color: #fff; font-weight: 600;
   }
   .btn.ghost { background: #f0eef6; color: #343044; }
   .btn:disabled { opacity: .4; cursor: default; }
   .result-head { text-align: center; padding: 28px 20px; border-radius: 20px; color: #fff; margin-bottom: 16px; box-shadow: 0 10px 24px rgba(38,50,56,.14); }
   .result-head h2 { margin: 6px 0; font-size: 1.8rem; }
-  .result-head.r { background: linear-gradient(135deg, #e53935, #c62828); }
-  .result-head.o { background: linear-gradient(135deg, #fb8c00, #ef6c00); }
-  .result-head.g { background: linear-gradient(135deg, #43a047, #2e7d32); }
+  .result-head.r { background: linear-gradient(135deg, #c62828, #a61b1b); }
+  .result-head.o { background: linear-gradient(135deg, #b45309, #92400e); }
+  .result-head.g { background: linear-gradient(135deg, #2e7d32, #1b5e20); }
   .counts { display: flex; gap: 10px; justify-content: center; margin-top: 14px; flex-wrap: wrap; }
-  .count { background: rgba(255,255,255,.22); padding: 6px 14px; border-radius: 99px; font-weight: 600; }
+  .count { background: rgba(0,0,0,.18); padding: 6px 14px; border-radius: 99px; font-weight: 600; }
   .group h3 { margin: 0 0 10px; display: flex; align-items: center; }
   .factor { border-left: 6px solid; border-radius: 10px; padding: 10px 14px; margin-bottom: 8px; }
   .factor.r { border-color: var(--red); background: var(--red-bg); }
@@ -77,6 +84,39 @@
   .factor b { display: block; }
   .factor .ans { font-size: .9rem; color: var(--muted); }
   .factor .tip { font-size: .92rem; margin-top: 4px; }
+  .action-plan { border-color: #d7cefa; background: linear-gradient(145deg, #fff, #f8f6ff); }
+  .action-plan h2 { margin: 0 0 4px; color: var(--accent-dark); }
+  .plan-intro { margin: 0 0 14px; color: var(--muted); }
+  .plan-progress { margin-bottom: 12px; }
+  .plan-progress-track { height: 10px; overflow: hidden; border-radius: 99px; background: #e8e3f7; }
+  .plan-progress-track > span { display: block; width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #765bd5, #43a047); transition: width .25s; }
+  .plan-status { display: block; margin-top: 6px; color: var(--muted); font-size: .9rem; }
+  .plan-list { display: grid; gap: 10px; }
+  .plan-item {
+    display: flex; width: 100%; align-items: flex-start; gap: 12px; padding: 14px;
+    text-align: left; border: 2px solid #e2deed; border-radius: 14px; color: var(--text);
+    background: #fff; font: inherit; cursor: pointer; transition: background .15s, border-color .15s;
+  }
+  .plan-item:hover { border-color: var(--accent); background: #f8f6ff; }
+  .plan-check {
+    display: grid; width: 24px; height: 24px; flex: 0 0 24px; place-items: center;
+    border: 2px solid #9a8acb; border-radius: 7px; color: transparent; font-weight: 800;
+  }
+  .plan-copy { display: grid; gap: 3px; }
+  .plan-copy small { color: var(--muted); font-size: .9rem; }
+  .plan-item.done { border-color: #80bd89; background: #eff8f0; }
+  .plan-item.done .plan-check { border-color: var(--green); background: var(--green); color: #fff; }
+  .plan-item.done .plan-copy { opacity: .7; }
+  .install-guide summary { color: var(--accent-dark); font-size: 1.15rem; font-weight: 700; cursor: pointer; }
+  .install-guide summary::marker { color: var(--accent); }
+  .install-guide[open] summary { margin-bottom: 12px; }
+  .install-intro { margin: 0 0 14px; color: var(--muted); }
+  .install-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+  .install-device { padding: 14px; border: 1px solid #e8e3f7; border-radius: 14px; background: #fff; }
+  .install-device h3 { margin: 0 0 6px; color: var(--accent-dark); font-size: 1rem; }
+  .install-device ol { margin: 0; padding-left: 20px; }
+  .install-device li { margin: 4px 0; }
+  .install-note { margin: 14px 0 0; font-size: .9rem; color: var(--muted); }
   .disclaimer { font-size: .85rem; color: var(--muted); background: #fffde7; border: 1px solid #fff59d; border-radius: 12px; padding: 12px 14px; }
   .hidden { display: none; }
 
@@ -95,7 +135,8 @@
   .bubble {
     position: absolute; top: -6px; left: 50%; transform: translateX(-50%) scale(0);
     background: #fff; border: 3px solid #8b6ddd; border-radius: 18px; padding: 6px 14px;
-    font-weight: 700; white-space: nowrap; transition: transform .25s cubic-bezier(.3,1.6,.6,1); z-index: 5;
+    font-weight: 700; width: max-content; max-width: min(90%, 320px); text-align: center;
+    transition: transform .25s cubic-bezier(.3,1.6,.6,1); z-index: 5;
   }
   .bubble.show { transform: translateX(-50%) scale(1); }
   .bubble.g { border-color: var(--green); color: #2e7d32; }
@@ -117,7 +158,7 @@
   body.kids .opt.sel.g { border-color: var(--green); background: var(--green-bg); }
   body.kids .opt.sel.o { border-color: var(--orange); background: var(--orange-bg); }
   body.kids .opt.sel.r { border-color: var(--red); background: var(--red-bg); }
-  .mute { position: fixed; top: 12px; right: 12px; border: 2px solid #e9c2de; background: #fff; border-radius: 50%;
+  .mute { position: fixed; top: calc(env(safe-area-inset-top) + 12px); right: calc(env(safe-area-inset-right) + 12px); border: 2px solid #e9c2de; background: #fff; border-radius: 50%;
     width: 44px; height: 44px; font-size: 1.3rem; cursor: pointer; box-shadow: 0 3px 10px rgba(0,0,0,.12); z-index: 20; }
   .bounce { animation: bounce .6s; } .shake { animation: shake .5s; } .wobble { animation: wobble .6s; }
   @keyframes float { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-10px) } }
@@ -134,7 +175,7 @@
   body.kids .opt:hover .ic { animation: wobble .5s; }
   .mascot { cursor: pointer; }
   .title-row { display: flex; align-items: center; justify-content: center; gap: 8px; }
-  .speak { border: none; background: #eee9ff; border-radius: 50%; width: 42px; height: 42px; font-size: 1.2rem; cursor: pointer; flex-shrink: 0; }
+  .speak { border: none; background: #eee9ff; border-radius: 50%; width: 44px; height: 44px; font-size: 1.2rem; cursor: pointer; flex-shrink: 0; }
   .speak:hover { background: #ddd4ff; }
 
   /* Mini-hra: bacily */
@@ -142,13 +183,13 @@
   .overlay.hidden { display: none; }
   .game { background: linear-gradient(145deg, #fff, #fff5fb 58%, #f0fbff); border-radius: 28px; padding: 22px; max-width: 460px; width: 100%; text-align: center; border: 4px dashed #e9a6d0; box-shadow: 0 16px 40px rgba(44,34,71,.2); }
   .game h2 { margin: 0 0 4px; }
-  .arena { position: relative; width: 260px; height: 280px; margin: 10px auto; }
+  .arena { position: relative; width: min(260px, 100%); height: 280px; margin: 10px auto; }
   .arena .mascot { width: 100%; height: 100%; cursor: default; }
   .germ { position: absolute; font-size: 2.6rem; cursor: pointer; user-select: none; transition: left .8s ease-in-out, top .8s ease-in-out; animation: wobble .7s infinite; }
   .germ.popped { animation: none; transform: scale(1.6); opacity: 0; transition: transform .3s, opacity .3s; pointer-events: none; }
 
   /* Mini-hra: čištění */
-  .brush-area { position: relative; width: 240px; height: 260px; margin: 10px auto; touch-action: none; cursor: none; }
+  .brush-area { position: relative; width: min(240px, 100%); aspect-ratio: 12 / 13; margin: 10px auto; touch-action: none; cursor: none; }
   .brush-area .mascot { width: 100%; height: 100%; position: absolute; inset: 0; cursor: none; }
   .brush-area canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   .brush-cursor { position: absolute; font-size: 2.4rem; pointer-events: none; transform: translate(-30%, -70%) rotate(-30deg); display: none; }
@@ -183,17 +224,25 @@
     .card { box-shadow: none; border: 1px solid #ddd; }
   }
   @media (max-width: 480px) {
-    .wrap { padding: 18px 12px 36px; }
+    .wrap { padding: max(18px, env(safe-area-inset-top)) 12px max(36px, env(safe-area-inset-bottom)); }
     .card { padding: 20px 16px; }
     .result-head { padding: 24px 16px; }
     .nav .btn { padding: 11px 14px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: .01ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+      transition-duration: .01ms !important;
+    }
   }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <div class="tooth">🦷</div>
+    <img class="tooth" src="./icon-192.png" alt="">
     <h1>Kaz-Check</h1>
     <p>Hodnocení rizika zubního kazu – 18 otázek</p>
   </header>
@@ -209,6 +258,54 @@
         <span><i class="dot r"></i>Vysoké riziko</span>
       </div>
     </div>
+    <div id="savedPlanCard" class="hidden"></div>
+    <details class="card install-guide">
+      <summary>Přidat Kaz-Check na plochu telefonu, tabletu nebo počítače</summary>
+      <p class="install-intro">Otevřete tuto stránku v prohlížeči zařízení a podle návodu ji přidejte jako ikonu nebo aplikaci.</p>
+      <div class="install-grid">
+        <section class="install-device">
+          <h3>iPhone a iPad (Safari)</h3>
+          <ol>
+            <li>Otevřete Kaz-Check v Safari.</li>
+            <li>Klepněte na <b>Sdílet</b> (čtvereček se šipkou nahoru).</li>
+            <li>Vyberte <b>Přidat na plochu</b> a klepněte na <b>Přidat</b>.</li>
+          </ol>
+        </section>
+        <section class="install-device">
+          <h3>Telefon a tablet s Androidem (Chrome)</h3>
+          <ol>
+            <li>Otevřete Kaz-Check v Chrome.</li>
+            <li>Klepněte na nabídku <b>⋮</b>.</li>
+            <li>Zvolte <b>Nainstalovat aplikaci</b> nebo <b>Přidat na plochu</b> a potvrďte.</li>
+          </ol>
+        </section>
+        <section class="install-device">
+          <h3>Windows (Chrome nebo Edge)</h3>
+          <ol>
+            <li>Otevřete Kaz-Check v Chrome nebo Edge.</li>
+            <li>V Chrome vyberte <b>Nainstalovat aplikaci</b> v nabídce <b>⋮</b>. V Edge otevřete <b>… → Aplikace → Nainstalovat tento web jako aplikaci</b>.</li>
+            <li>Potvrďte instalaci. Aplikaci pak najdete v nabídce Start.</li>
+          </ol>
+        </section>
+        <section class="install-device">
+          <h3>Mac (Safari nebo Chrome)</h3>
+          <ol>
+            <li>V Safari na macOS Sonoma 14 nebo novějším vyberte <b>Soubor → Přidat do Docku</b>.</li>
+            <li>V Chrome vyberte <b>Nainstalovat aplikaci</b> v nabídce <b>⋮</b>, pokud je dostupná.</li>
+            <li>Otevřete Kaz-Check z Docku nebo složky Aplikace.</li>
+          </ol>
+        </section>
+        <section class="install-device">
+          <h3>Chromebook a ostatní počítače</h3>
+          <ol>
+            <li>Otevřete Kaz-Check v Chrome nebo jiném prohlížeči.</li>
+            <li>V nabídce prohlížeče vyberte <b>Nainstalovat aplikaci</b> nebo <b>Vytvořit zástupce</b>.</li>
+            <li>Pokud instalace není dostupná, vytvořte si záložku nebo zástupce stránky.</li>
+          </ol>
+        </section>
+      </div>
+      <p class="install-note">Instalace je zdarma. Po prvním otevření s internetem lze dotazník používat i bez připojení. Nabídky se mohou mírně lišit podle verze prohlížeče.</p>
+    </details>
     <div class="disclaimer">
       ⚠️ Tato aplikace <b>nenahrazuje vyšetření u zubního lékaře</b>. Odhaduje pouze míru rizika vzniku zubního kazu
       na základě vašich odpovědí. Kaz s jistotou určí jen stomatolog (prohlídka, případně RTG).
@@ -217,8 +314,10 @@
 
   <section id="quiz" class="hidden">
     <div class="card">
-      <div class="meta"><span id="groupLabel"></span><span id="counter"></span></div>
-      <div class="progress"><div id="bar"></div><span class="runner kid-only" id="runner">🦷</span></div>
+      <div class="meta"><span id="groupLabel"></span><span id="counter" aria-live="polite" aria-atomic="true"></span></div>
+      <div class="progress" id="progress" role="progressbar" aria-label="Průběh dotazníku" aria-valuemin="0" aria-valuemax="18" aria-valuenow="0" aria-valuetext="0 zodpovězených otázek">
+        <div id="bar"></div><span class="runner kid-only" id="runner" aria-hidden="true">🦷</span>
+      </div>
       <div class="mid-only gauge-wrap">
         <div class="gauge"><span class="g"></span><span class="o"></span><span class="r"></span><i id="needle"></i></div>
         <div class="gauge-label" id="gaugeLabel"></div>
@@ -226,17 +325,17 @@
       <div class="kid-only">
         <div class="stars" id="stars"></div>
         <div class="stage">
-          <div class="bubble" id="bubble"></div>
+          <div class="bubble" id="bubble" role="status" aria-live="polite"></div>
           <div class="mascot" id="mascot"></div>
           <div class="q-emoji" id="qEmoji"></div>
         </div>
       </div>
       <div id="qBody">
         <div class="mid-only mid-emoji" id="midEmoji"></div>
-        <div class="title-row"><h2 class="q-title" id="qTitle"></h2><button class="speak kid-only" id="speakBtn" title="Přečíst nahlas">🔈</button></div>
+        <div class="title-row"><h2 class="q-title" id="qTitle" aria-live="polite" aria-atomic="true"></h2><button class="speak kid-only" id="speakBtn" type="button" aria-label="Přečíst otázku nahlas" title="Přečíst nahlas">🔈</button></div>
         <p class="q-hint" id="qHint"></p>
         <div class="opts" id="opts"></div>
-        <div class="feedback hidden" id="feedback"></div>
+        <div class="feedback hidden" id="feedback" aria-live="polite"></div>
       </div>
       <div class="nav">
         <button class="btn ghost" id="backBtn">← Zpět</button>
@@ -247,7 +346,7 @@
 
   <section id="result" class="hidden"></section>
 </div>
-<button class="mute kid-only" id="muteBtn" title="Zvuk">🔊</button>
+<button class="mute kid-only" id="muteBtn" type="button" aria-label="Vypnout zvuk" aria-pressed="false" title="Vypnout zvuk">🔊</button>
 
 <div class="overlay hidden" id="overlay"></div>
 <script>
@@ -461,15 +560,124 @@ function confetti(set, count = 40) {
 
 let groupKey = null, idx = 0, answers = [], shields = 0, gamesPlayed = new Set();
 const $ = id => document.getElementById(id);
+const SAVED_PLAN_KEY = "kaz-check-saved-plan-v1";
 const isKids = () => groupKey === "kids";
 const answeredLevels = () => answers.map((a, i) => a === null ? null : GROUPS[groupKey].questions[i].o[a][1]).filter(Boolean);
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
 
-$("muteBtn").onclick = () => { muted = !muted; $("muteBtn").textContent = muted ? "🔇" : "🔊"; if (muted && window.speechSynthesis) speechSynthesis.cancel(); };
+function planMarkup(plan, title, description) {
+  const completed = plan.filter(item => item.done).length;
+  return `
+    <div class="card action-plan">
+      <h2>${title}</h2>
+      <p class="plan-intro">${description}</p>
+      <div class="plan-progress" role="progressbar" aria-label="Průběh plánu" aria-valuemin="0" aria-valuemax="${plan.length}" aria-valuenow="${completed}" aria-valuetext="${completed} z ${plan.length} hotových kroků">
+        <div class="plan-progress-track" aria-hidden="true"><span style="width:${(completed / plan.length) * 100}%"></span></div>
+        <span class="plan-status" role="status" aria-live="polite">${completed === plan.length ? `Všechny kroky hotové: ${completed} z ${plan.length} 🎉` : `Hotovo: ${completed} z ${plan.length}`}</span>
+      </div>
+      <div class="plan-list">
+        ${plan.map((item, index) => `
+          <button class="plan-item${item.done ? " done" : ""}" type="button" aria-pressed="${item.done}" aria-label="${item.done ? "Hotovo" : "Označit jako hotové"}: ${item.q}" data-plan-index="${index}">
+            <span class="plan-check" aria-hidden="true">✓</span>
+            <span class="plan-copy"><b>${item.q}</b><small>${item.tip}</small></span>
+          </button>`).join("")}
+      </div>
+    </div>`;
+}
+
+function bindPlan(plan, container, onChange) {
+  const progress = container.querySelector(".plan-progress");
+  const progressFill = container.querySelector(".plan-progress-track > span");
+  const status = container.querySelector(".plan-status");
+  container.querySelectorAll(".plan-item").forEach(button => {
+    button.onclick = () => {
+      const item = plan[Number(button.dataset.planIndex)];
+      item.done = !item.done;
+      const completed = plan.filter(step => step.done).length;
+      button.classList.toggle("done", item.done);
+      button.setAttribute("aria-pressed", String(item.done));
+      button.setAttribute("aria-label", `${item.done ? "Hotovo" : "Označit jako hotové"}: ${item.q}`);
+      progress.setAttribute("aria-valuenow", completed);
+      progress.setAttribute("aria-valuetext", `${completed} z ${plan.length} hotových kroků`);
+      progressFill.style.width = `${(completed / plan.length) * 100}%`;
+      status.textContent = completed === plan.length
+        ? `Všechny kroky hotové: ${completed} z ${plan.length} 🎉`
+        : `Hotovo: ${completed} z ${plan.length}`;
+      if (onChange() === false) status.textContent += " · Postup se nepodařilo uložit.";
+    };
+  });
+}
+
+function savePlan(group, plan) {
+  try {
+    localStorage.setItem(SAVED_PLAN_KEY, JSON.stringify({
+      group,
+      steps: plan.map(item => ({ index: item.index, done: item.done })),
+    }));
+    return true;
+  } catch (error) {
+    console.error("Could not save the plan:", error);
+    return false;
+  }
+}
+
+function restorePlan() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SAVED_PLAN_KEY) || "null");
+    if (!saved || !Object.prototype.hasOwnProperty.call(GROUPS, saved.group) || !Array.isArray(saved.steps) || saved.steps.length < 1 || saved.steps.length > 3) return null;
+    const seen = new Set();
+    const steps = saved.steps.map(step => {
+      if (!Number.isInteger(step.index) || typeof step.done !== "boolean" || seen.has(step.index)) return null;
+      seen.add(step.index);
+      if (step.index === -1) {
+        return saved.steps.length === 1
+          ? { index: -1, q: "Udržet dobré návyky", tip: "Pokračujte v dobrých návycích a choďte na pravidelné preventivní prohlídky.", done: step.done }
+          : null;
+      }
+      const question = GROUPS[saved.group].questions[step.index];
+      return question ? { index: step.index, q: question.q, tip: question.tip, done: step.done } : null;
+    });
+    if (steps.some(step => !step)) return null;
+    return { group: saved.group, steps };
+  } catch (error) {
+    console.error("Could not restore the saved plan:", error);
+    return null;
+  }
+}
+
+function renderSavedPlan() {
+  const container = $("savedPlanCard");
+  const saved = restorePlan();
+  if (!saved) {
+    container.innerHTML = "";
+    container.classList.add("hidden");
+    return;
+  }
+  container.innerHTML = planMarkup(
+    saved.steps,
+    "Váš uložený plán",
+    `Plán pro skupinu ${GROUPS[saved.group].label}. Zůstává uložený v tomto zařízení.`,
+  );
+  container.classList.remove("hidden");
+  bindPlan(saved.steps, container, () => savePlan(saved.group, saved.steps));
+}
+
+$("muteBtn").onclick = () => {
+  muted = !muted;
+  $("muteBtn").textContent = muted ? "🔇" : "🔊";
+  $("muteBtn").setAttribute("aria-label", muted ? "Zapnout zvuk" : "Vypnout zvuk");
+  $("muteBtn").setAttribute("aria-pressed", muted);
+  $("muteBtn").title = muted ? "Zapnout zvuk" : "Vypnout zvuk";
+  if (muted && window.speechSynthesis) speechSynthesis.cancel();
+};
 
 function show(id) {
   ["intro", "quiz", "result"].forEach(s => $(s).classList.toggle("hidden", s !== id));
-  if (id === "intro") { document.body.classList.remove("kids", "mid"); if (window.speechSynthesis) speechSynthesis.cancel(); }
+  if (id === "intro") {
+    document.body.classList.remove("kids", "mid");
+    if (window.speechSynthesis) speechSynthesis.cancel();
+    renderSavedPlan();
+  }
   window.scrollTo(0, 0);
 }
 
@@ -549,7 +757,10 @@ $("speakBtn").onclick = () => {
 function renderQuestion(animateIn = true) {
   const qs = GROUPS[groupKey].questions, q = qs[idx];
   $("counter").textContent = `Otázka ${idx + 1} / ${qs.length}`;
-  $("bar").style.width = `${(idx / qs.length) * 100}%`;
+  $("bar").style.width = `${((idx + 1) / qs.length) * 100}%`;
+  $("progress").setAttribute("aria-valuemax", qs.length);
+  $("progress").setAttribute("aria-valuenow", idx + 1);
+  $("progress").setAttribute("aria-valuetext", `Otázka ${idx + 1} z ${qs.length}`);
   $("qTitle").textContent = q.q;
   $("qHint").textContent = q.h || "";
   $("qHint").style.display = q.h ? "" : "none";
@@ -565,7 +776,7 @@ function renderQuestion(animateIn = true) {
   $("opts").innerHTML = q.o.map((o, i) => {
     const sel = answers[idx] === i ? `sel ${o[1]}` : "";
     const ic = kids ? `<span class="ic">${q.i[i]}</span>` : "";
-    return `<button class="opt ${sel}" data-i="${i}">${ic}${o[0]}</button>`;
+    return `<button class="opt ${sel}" type="button" aria-pressed="${answers[idx] === i}" data-i="${i}">${ic}${o[0]}</button>`;
   }).join("");
   document.querySelectorAll("#opts .opt").forEach(b => b.onclick = () => {
     answers[idx] = +b.dataset.i;
@@ -616,7 +827,11 @@ function germGame(endIdx, done) {
   let left = total;
   const updateLeft = () => $("germLeft").textContent = `Zbývá bacilů: ${left}`;
   updateLeft();
-  const place = el => { el.style.left = 10 + Math.random() * 190 + "px"; el.style.top = 10 + Math.random() * 200 + "px"; };
+  const place = el => {
+    const size = parseFloat(getComputedStyle(el).fontSize) || 42;
+    el.style.left = Math.random() * Math.max(0, arena.clientWidth - size) + "px";
+    el.style.top = Math.random() * Math.max(0, arena.clientHeight - size) + "px";
+  };
   const germs = [];
   for (let i = 0; i < total; i++) {
     const g = document.createElement("div");
@@ -707,7 +922,7 @@ function initBrushGame() {
 
 function renderResult() {
   const qs = GROUPS[groupKey].questions;
-  const items = qs.map((q, i) => ({ q: q.q, ans: q.o[answers[i]][0], lvl: q.o[answers[i]][1], tip: q.tip }));
+  const items = qs.map((q, i) => ({ index: i, q: q.q, ans: q.o[answers[i]][0], lvl: q.o[answers[i]][1], tip: q.tip }));
   const { n, overall } = evaluate(items.map(i => i.lvl));
 
   const advice = {
@@ -723,6 +938,32 @@ function renderResult() {
       ${list.map(i => `<div class="factor ${lvl}"><b>${i.q}</b><div class="ans">Vaše odpověď: ${i.ans}</div>
       ${lvl !== "g" ? `<div class="tip">💡 ${i.tip}</div>` : ""}</div>`).join("")}</div>`;
   };
+
+  const planItems = items
+    .filter(item => item.lvl !== "g")
+    .sort((a, b) => ({ r: 0, o: 1 }[a.lvl] - { r: 0, o: 1 }[b.lvl]))
+    .slice(0, 3);
+  if (!planItems.length) {
+    planItems.push({
+      index: -1,
+      q: "Udržet dobré návyky",
+      tip: "Pokračujte v dobrých návycích a choďte na pravidelné preventivní prohlídky.",
+    });
+  }
+  const savedPlan = restorePlan();
+  const matchingPlan = savedPlan?.group === groupKey
+    && savedPlan.steps.map(item => item.index).join(",") === planItems.map(item => item.index).join(",");
+  const savedSteps = matchingPlan ? savedPlan.steps : [];
+  const plan = planItems.map(item => ({
+    ...item,
+    done: savedSteps.find(step => step.index === item.index)?.done || false,
+  }));
+  const planSaved = savePlan(groupKey, plan);
+  const planBlock = planMarkup(
+    plan,
+    "Váš malý plán",
+    "Tento seznam vychází z vašich odpovědí. Hotové kroky si můžete odškrtnout.",
+  );
 
   const L = LEVEL[overall];
   const kidMsg = {
@@ -761,6 +1002,7 @@ function renderResult() {
         <span class="count">🟢 ${n.g} v pořádku</span>
       </div>
     </div>
+    ${planBlock}
     ${group("r", "Vysoce rizikové faktory")}
     ${group("o", "Středně rizikové faktory")}
     ${group("g", "Ochranné faktory / v pořádku")}
@@ -770,6 +1012,12 @@ function renderResult() {
       <button class="btn" onclick="window.print()">🖨️ Vytisknout výsledek</button>
     </div>`;
   show("result");
+  const resultPlan = $("result").querySelector(".action-plan");
+  if (!planSaved) resultPlan.querySelector(".plan-status").textContent += " · Plán se nepodařilo uložit.";
+  bindPlan(plan, resultPlan, () => savePlan(groupKey, plan));
+  const resultHeading = $("result").querySelector("h2");
+  resultHeading?.setAttribute("tabindex", "-1");
+  resultHeading?.focus();
   if (isKids()) {
     beep(overall);
     speak(kidMsg.replace(/[^\p{L}\p{N}\s.,!–-]/gu, ""));
@@ -780,6 +1028,12 @@ function renderResult() {
 }
 
 renderAges();
+renderSavedPlan();
+const isLocalDevelopment = ["localhost", "127.0.0.1"].includes(location.hostname);
+if ((location.protocol === "https:" || isLocalDevelopment) && "serviceWorker" in navigator) {
+  navigator.serviceWorker.register(new URL("./sw.js", document.baseURI))
+    .catch(error => console.error("Offline caching is unavailable:", error));
+}
 </script>
 </body>
 </html>
